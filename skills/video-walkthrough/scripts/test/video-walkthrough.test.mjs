@@ -4,6 +4,9 @@ import { parseToml, parseArgs, parseVoice } from '../lib/config.mjs';
 import { normaliseScript } from '../lib/script.mjs';
 import { resolveTts } from '../lib/tts.mjs';
 import { toSrt, srtTime } from '../lib/srt.mjs';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 
 test('parseToml reads strings, bare words, comments', () => {
   const c = parseToml('# x\nengine = "openai"\nvoice = "coral" # trailing\nlanguage = da\ninstructions = "Tal \\"roligt\\" på dansk"\n');
@@ -41,11 +44,52 @@ test('openai with a key keeps defaults and the key', () => {
   assert.deepEqual([t.engine, t.voice, t.model, t.key, t.notes.length], ['openai', 'coral', 'gpt-4o-mini-tts', 'k', 0]);
 });
 
-test('macos picks a voice by language; unknown engine and piper without model throw', () => {
+test('macos picks a voice by language; unknown engine throws', () => {
   assert.equal(resolveTts({ engine: 'macos', language: 'en' }).voice, 'Samantha');
   assert.equal(resolveTts({ engine: 'macos', voice: 'Alex' }).voice, 'Alex');
   assert.throws(() => resolveTts({ engine: 'nope' }), /Unknown TTS engine/);
-  assert.throws(() => resolveTts({ engine: 'piper' }), /piper needs/);
+});
+
+const piperDirs = [];
+test.after(() => piperDirs.forEach((d) => fs.rmSync(d, { recursive: true, force: true })));
+const piperDeps = (models = ['da_DK-talesyntese-medium', 'en_US-lessac-medium'], bin = '/opt/pipx/bin/piper') => {
+  const cacheDir = fs.mkdtempSync(path.join(os.tmpdir(), 'vw-piper-'));
+  piperDirs.push(cacheDir);
+  for (const m of models) for (const ext of ['.onnx', '.onnx.json']) fs.writeFileSync(path.join(cacheDir, m + ext), '');
+  return { cacheDir, which: (name) => (name === 'piper' ? bin : null) };
+};
+
+test('with no engine chosen, Danish narrates with Piper talesyntese', () => {
+  const deps = piperDeps();
+  const t = resolveTts({ language: 'da' }, deps);
+  assert.deepEqual([t.engine, t.model, t.voice, t.bin], ['piper', 'da_DK-talesyntese-medium', path.join(deps.cacheDir, 'da_DK-talesyntese-medium.onnx'), '/opt/pipx/bin/piper']);
+});
+
+test('with no engine chosen, English narrates with Piper lessac', () => {
+  const deps = piperDeps();
+  const t = resolveTts({}, deps);
+  assert.deepEqual([t.engine, t.model, t.voice], ['piper', 'en_US-lessac-medium', path.join(deps.cacheDir, 'en_US-lessac-medium.onnx')]);
+});
+
+test('missing piper stops the run and points at setup.sh, never another voice', () => {
+  assert.throws(() => resolveTts({ language: 'da' }, piperDeps(undefined, null)), /Piper is not installed.*scripts\/setup\.sh/);
+});
+
+test('a missing model for the language stops the run and points at setup.sh', () => {
+  const deps = piperDeps(['en_US-lessac-medium']);
+  assert.throws(() => resolveTts({ language: 'da' }, deps), /da_DK-talesyntese-medium is missing.*scripts\/setup\.sh/);
+  assert.equal(resolveTts({ language: 'en' }, deps).model, 'en_US-lessac-medium');
+});
+
+test('a language with no pinned Piper voice asks for an explicit voice', () => {
+  assert.throws(() => resolveTts({ language: 'de' }, piperDeps()), /No Piper voice is pinned for language "de"/);
+});
+
+test('an explicit piper model path is used as given', () => {
+  const deps = piperDeps(['custom-voice']);
+  const file = path.join(deps.cacheDir, 'custom-voice.onnx');
+  const t = resolveTts({ engine: 'piper', voice: file, language: 'de' }, deps);
+  assert.deepEqual([t.voice, t.model], [file, 'custom-voice']);
 });
 
 test('srt formatting', () => {

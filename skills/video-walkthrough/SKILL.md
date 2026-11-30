@@ -1,7 +1,7 @@
 ---
 name: video-walkthrough
 description: Record a short narrated MP4 walkthrough of a feature running in the browser, with a visible cursor, captions and a voice-over, for a task's proof or a PR. Use when asked for a demo video, screen recording or walkthrough of working UI.
-argument-hint: "[what to show] [voice=openai:nova|macos:Sara] [lang=da] [pr=<n>]"
+argument-hint: "[what to show] [voice=piper:<model.onnx>|openai:nova|macos:Sara] [lang=da] [pr=<n>]"
 ---
 
 # video-walkthrough
@@ -12,19 +12,19 @@ Drive the running app with Playwright, narrate each scene, and ship an MP4 plus 
 
 `$ARGUMENTS` is free text naming what to show, plus optional `key=value` words:
 
-- `voice=<engine>:<voice>`: `openai:coral|nova|alloy`, `macos:Sara|Samantha`, `piper:<model.onnx>`. Overrides `~/.config/video-walkthrough/config.toml`.
-- `lang=<code>`: narration language, default `en`. `da` picks the Danish macOS voice Sara; for openai, say the language in the config `instructions` ("Tal roligt og naturligt på dansk") and write the narration in that language.
+- `voice=<engine>:<voice>`: `piper:<model.onnx>`, `openai:coral|nova|alloy`, `macos:Sara|Samantha`. Overrides `~/.config/video-walkthrough/config.toml`. Leave it out for the Piper default.
+- `lang=<code>`: narration language, default `en`. It picks the voice: Piper `da_DK-talesyntese-medium` for `da`, `en_US-lessac-medium` for `en` (other languages need an explicit `voice=`). For openai, say the language in the config `instructions` ("Tal roligt og naturligt på dansk") and write the narration in that language.
 - `pr=<n>`: upload the video to the PR (see Output).
 - `out=<dir>`, `name=<stem>`, `captions=srt` (keep captions out of the picture).
 
 ## Steps
 
-1. **Check setup.** Run `scripts/setup.sh status`. Playwright missing: run `scripts/setup.sh` for the user (it installs Playwright; its key prompt takes Enter to skip). Done when `playwright: installed`.
+1. **Check setup.** Run `scripts/setup.sh status`. Playwright, piper or a piper model missing (or a checksum mismatch): run `scripts/setup.sh` for the user. It installs Playwright, the pinned `piper-tts` (via pipx) and both Piper voices into `~/.cache/piper`, checking their checksums; its optional OpenAI key prompt takes Enter to skip. Done when `playwright: installed`, `piper: installed` and both models `present`.
 2. **Serve the feature.** Start the dev server, or open a built page, and confirm the URL loads. The walkthrough shows what works, so reach every state you narrate by hand-checking it first. Done when each step you plan to film succeeds against the live app.
 3. **Write the scene script** as JSON (format below), one scene per beat of the feature. Done when every scene has one narration line and the steps that make the screen match it.
 4. **Record.** `node scripts/walkthrough.mjs <script.json> [key=value…]`. Done when it prints the JSON result with `mp4`, `srt`, `narration`.
 5. **Look at it.** Extract two or three frames (`ffmpeg -ss <t> -i out.mp4 -frames:v 1 f.png`) and read them: cursor visible, caption readable, right state on screen. A scene reported as "steps ran … past its narration" has dead video after its voice: lengthen the line or cut steps, then record again.
-6. **Report** the paths, the engine used (and any fallback notice), duration and size.
+6. **Report** the paths, the engine and model used (and any fallback notice), duration and size.
 
 ## Scene script
 
@@ -53,17 +53,19 @@ One interface, three engines, chosen by `voice=` or the config file:
 
 | Engine | Needs | Notes |
 | --- | --- | --- |
-| `openai` | API key | `gpt-4o-mini-tts` via the audio/speech API; honours `instructions` for tone and language. Natural voice. |
+| `piper` (default) | `scripts/setup.sh` | Local neural voice: `da_DK-talesyntese-medium` for Danish (the omhu-app weekly report's voice), `en_US-lessac-medium` for English. Free, offline, and no data leaves the machine. Other model: `voice=piper:/path/to/model.onnx`. |
+| `openai` | API key | Optional, for a more natural voice. `gpt-4o-mini-tts` via the audio/speech API; honours `instructions` for tone and language. |
 | `macos` | macOS | `say -v <voice>`; Sara for Danish, Samantha for English. Free, offline. |
-| `piper` | `piper` on PATH | Local neural voice; `voice=piper:/path/to/model.onnx`. |
 
-Config (`~/.config/video-walkthrough/config.toml`): `engine`, `voice`, `model`, `instructions`, `language`. Without a config the engine is `macos`.
+Config (`~/.config/video-walkthrough/config.toml`): `engine`, `voice`, `model`, `instructions`, `language`. Without an `engine` the engine is `piper`.
 
-**The narration text is sent to OpenAI when the openai engine is used.** Tell the user when narrating non-public material, and use `macos` or `piper` for anything confidential.
+Piper never falls back to another voice: with `piper` or the language's model missing, the run stops with an error naming `scripts/setup.sh`. Run setup for the user, or ask before switching to `voice=macos` or `voice=openai`.
+
+**The narration text is sent to OpenAI when the openai engine is used.** Tell the user when narrating non-public material, and use `piper` or `macos` for anything confidential.
 
 An openai request with no key, or one the API rejects (bad key, no credit), falls back to `macos` for the whole video and says so in the run output; relay that to the user.
 
-## OpenAI key
+## OpenAI key (optional)
 
 A ChatGPT subscription does not include the API. The key comes from platform.openai.com and is billed per use.
 
@@ -81,4 +83,4 @@ When a task needs visual proof that a change works, attach the MP4 or link it in
 
 ## Tests
 
-`node --test scripts/test/*.test.mjs` covers config parsing, script validation, engine fallback, the OpenAI request shape and key handling.
+`node --test scripts/test/*.test.mjs` covers config parsing, script validation, the Piper default and its missing-install errors, engine fallback, the OpenAI request shape and key handling.
