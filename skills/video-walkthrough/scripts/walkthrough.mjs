@@ -14,14 +14,14 @@ const log = (m) => console.error(`[video-walkthrough] ${m}`);
 
 async function main() {
   const { script: scriptPath, opts } = parseArgs(process.argv.slice(2));
-  if (!scriptPath) throw new Error('Usage: walkthrough.mjs <script.json> [voice=openai:nova|macos:Sara] [lang=da] [pr=<n>] [out=dir]');
+  if (!scriptPath) throw new Error('Usage: walkthrough.mjs <script.json> [voice=piper:<model.onnx>|openai:nova|macos:Sara] [lang=da] [pr=<n>] [out=dir]');
   if (opts.pr) checkPr(opts.pr);
   const script = normaliseScript(JSON.parse(fs.readFileSync(scriptPath, 'utf8')));
   const config = loadConfig();
   const language = opts.lang || script.language || config.language || 'en';
   const fromArg = parseVoice(opts.voice);
   let tts = resolveTts({
-    engine: fromArg.engine || config.engine || 'macos',
+    engine: fromArg.engine || config.engine, // undefined: resolveTts's default, piper
     // a per-call engine switch drops the config voice, which belongs to the config engine
     voice: fromArg.engine ? fromArg.voice : config.voice,
     model: config.model,
@@ -29,7 +29,7 @@ async function main() {
     language,
   });
   tts.notes.forEach(log);
-  log(`voice: ${tts.engine}${tts.voice ? ':' + path.basename(tts.voice) : ''}, language ${language}`);
+  log(`engine: ${tts.engine}${tts.model ? `, model ${tts.model}` : ''}${tts.voice ? `, voice ${path.basename(tts.voice)}` : ''}, language ${language}`);
   if (tts.engine === 'openai') log('script text is sent to OpenAI for speech synthesis.');
 
   const workDir = fs.mkdtempSync(path.join(os.tmpdir(), 'vw-'));
@@ -76,7 +76,7 @@ async function main() {
   const narrationTxt = path.join(outDir, `${stem}.narration.txt`);
   fs.writeFileSync(narrationTxt, script.scenes.map((s, i) => (s.say ? `${i + 1}. ${s.say}` : null)).filter(Boolean).join('\n') + '\n');
 
-  const result = { mp4: outMp4, srt: outSrt, narration: narrationTxt, seconds: +duration.toFixed(1), megabytes: +(bytes / 1048576).toFixed(2), engine: tts.engine, voice: tts.voice || null };
+  const result = { mp4: outMp4, srt: outSrt, narration: narrationTxt, seconds: +duration.toFixed(1), megabytes: +(bytes / 1048576).toFixed(2), engine: tts.engine, model: tts.model || null, voice: tts.voice || null };
   if (opts.pr) result.pr = uploadToPr({ prNumber: opts.pr, files: [outMp4, outSrt], dir: `walkthrough/${stem}` });
   console.log(JSON.stringify(result, null, 2));
   } finally {
