@@ -41,7 +41,11 @@ Write in the issue's language. If it is unclear, write Danish. Aim for about 150
 - <Remaining difference or follow-up, and why.>
 
 Rettelserne ligger i #<PR>. <What to expect after deploy.>
+
+*Written by an Agent*
 ```
+
+Every comment ends with the line `*Written by an Agent*`, in English whatever the issue's language, after any sign-off. A follow-up comment ends with it too.
 
 ## Plain language
 
