@@ -6,7 +6,7 @@ disable-model-invocation: true
 
 Write a **plain comment** to the people who asked for the fix or follow the issue, usually non-developers (sales, management, the client), and post it on the GitHub issue. It reads like Casper typed it himself: what was wrong (or missing), why, and what works now.
 
-`$ARGUMENTS` may name the issue (`#123`, a URL) or add context. Otherwise, take the issue from the conversation, the current PR body (`Closes #N`) or the branch's commit messages.
+`$ARGUMENTS` may name the issue (`#123`, a URL), add context, or carry `--agent`. Otherwise, take the issue from the conversation, the current PR body (`Closes #N`) or the branch's commit messages.
 
 ## Steps
 
@@ -51,10 +51,8 @@ A whole comment, for a feature asked for in a meeting:
 > Bemærk at app'en og chatten ikke har noget feed, så de viser stadig alle deals.
 >
 > Det ligger i #2531 og kommer med i næste udgivelse.
->
-> \*Written by an Agent\*
 
-Write in the issue's language. If it is unclear, write Danish. Every comment ends with the line `*Written by an Agent*`, in English whatever the issue's language. A follow-up comment ends with it too.
+Write in the issue's language. If it is unclear, write Danish. The comment goes out as Casper's own, unsigned. Only with `--agent`, or when Casper asks for it, does it end with the line `*Written by an Agent*`, in English whatever the issue's language.
 
 ## Plain language
 
