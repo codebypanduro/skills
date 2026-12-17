@@ -37,3 +37,4 @@ This symlinks every folder in `skills/` into `~/.claude/skills`, so edits here g
 1. Create `skills/<name>/SKILL.md` with `name` and `description` in the frontmatter.
 2. Add `disable-model-invocation: true` if the skill should only run when you type its name.
 3. Run `./install.sh` and add a row to the table above.
+| [`test-checklist`](skills/test-checklist/SKILL.md) | `/test-checklist [PRs]` | Runs a set of open PRs as one test copy on local servers with seeded test data (the iOS dev-client QR code shown in chat), and makes a throwaway checklist page of what to test and decide. Corrections while testing go back into the PRs and the running copy. |

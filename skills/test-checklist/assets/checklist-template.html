@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{TITLE}}</title>
+<meta name="claude:search" content="A throwaway test checklist for a set of pull requests. A tester ticks off each check per pull request, with setup steps for test accounts at the top. Plain ruled list with progress counts, like a QA run sheet.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Titillium+Web:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#121417);--ink:light-dark(#14171c,#e9ecf1);--mute:light-dark(#5b6472,#9aa3b2);--line:light-dark(#e3e6eb,#262a31);--panel:light-dark(#f4f6f9,#1a1d22);--acc:light-dark(#0a7d4f,#3ccf8e);--warn:light-dark(#b4441b,#ff8a5c)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Titillium Web",system-ui,sans-serif;overflow-x:clip}
+main{max-width:860px;margin:0 auto;padding:28px 16px 64px}
+h1{font-size:clamp(30px,5vw,44px);line-height:1.05;margin:0 0 8px}
+h2{font-size:22px;margin:36px 0 4px;display:flex;justify-content:space-between;gap:12px;align-items:baseline}
+h2 small{font-size:14px;color:var(--mute);font-weight:600}
+p{margin:6px 0}
+.lead{color:var(--mute);font-size:17px}
+.bar{height:8px;background:var(--line);border-radius:4px;margin:18px 0 6px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--acc);width:0;transition:width .2s}
+.setup{background:var(--panel);border-radius:10px;padding:16px 18px;margin-top:22px}
+.setup h3{margin:0 0 6px;font-size:17px}
+.setup ol{margin:6px 0;padding-left:20px}
+.setup li{margin:4px 0}
+code{font-size:14px;background:var(--line);padding:1px 5px;border-radius:4px;overflow-wrap:anywhere}
+.warn{color:var(--warn);font-weight:600}
+ul.c{list-style:none;padding:0;margin:8px 0 0;border-top:1px solid var(--line)}
+ul.c li{border-bottom:1px solid var(--line)}
+ul.c label{display:flex;gap:12px;padding:11px 4px;cursor:pointer;align-items:flex-start}
+ul.c input{width:22px;height:22px;flex:none;margin-top:2px;accent-color:var(--acc)}
+ul.c input:checked+span{color:var(--mute);text-decoration:line-through}
+.as{font-size:13px;color:var(--mute);display:block}
+.q{color:var(--warn);font-size:13px;font-weight:600;display:block}
+.qr{float:right;margin:0 0 12px 16px;text-align:center;max-width:200px}.qr img{display:block;width:200px;height:200px;background:#fff;padding:8px;border-radius:8px}.qr figcaption{font-size:13px;color:var(--mute)}@media(max-width:600px){.qr{float:none;margin:8px auto}}
+textarea{width:100%;min-height:90px;font:16px/1.5 inherit;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--ink);margin-top:8px}
+button{font:600 15px "Titillium Web",sans-serif;padding:10px 16px;min-height:44px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer;margin-top:8px}
+button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+</style>
+</head>
+<body>
+<main>
+<h1>{{TITLE}}</h1>
+<p class="lead">{{LEAD}}</p>
+<div class="bar"><i id="pb"></i></div>
+<p id="pt" class="as"></p>
+
+<div class="setup">
+{{SETUP}}
+</div>
+
+<div id="list"></div>
+
+<h2>Notes</h2>
+<textarea id="notes" placeholder="What broke, what to change. Copy and paste it to Claude."></textarea>
+<button id="copy" type="button">Copy notes and unticked checks</button>
+<button id="reset" type="button">Reset ticks</button>
+</main>
+<script>
+{
+const S={{SECTIONS}};
+const K="{{STORAGE_KEY}}";
+let st={};try{st=JSON.parse(localStorage.getItem(K)||"{}")}catch(e){}
+const save=()=>{try{localStorage.setItem(K,JSON.stringify(st))}catch(e){}};
+const esc=s=>s.replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const list=document.getElementById("list");
+list.innerHTML=S.map((s,a)=>`<h2>${esc(s.t)} <small id="n${a}"></small></h2><span class="as">${esc(s.as)}</span><ul class="c">${s.i.map((x,b)=>`<li><label><input type="checkbox" id="c${a}-${b}"><span>${esc(x[0])}${x[1]?`<span class="q">${esc(x[1])}</span>`:""}</span></label></li>`).join("")}</ul>`).join("");
+const all=[...list.querySelectorAll("input")];
+const draw=()=>{let d=0;S.forEach((s,a)=>{const k=s.i.filter((_,b)=>st[`c${a}-${b}`]).length;d+=k;document.getElementById("n"+a).textContent=`${k}/${s.i.length}`});document.getElementById("pb").style.width=(d/all.length*100)+"%";document.getElementById("pt").textContent=`${d} of ${all.length} checked`};
+all.forEach(c=>{c.checked=!!st[c.id];c.addEventListener("change",()=>{st[c.id]=c.checked;save();draw()})});
+const notes=document.getElementById("notes");notes.value=st.notes||"";notes.addEventListener("input",()=>{st.notes=notes.value;save()});
+document.getElementById("copy").addEventListener("click",async e=>{const open=S.flatMap((s,a)=>s.i.filter((_,b)=>!st[`c${a}-${b}`]).map(x=>`- [${s.t}] ${x[0]}`));const txt=`Notes:\n${notes.value}\n\nNot checked:\n${open.join("\n")||"- none"}`;try{await navigator.clipboard.writeText(txt);e.target.textContent="Copied"}catch(err){e.target.textContent="Copy failed"}setTimeout(()=>e.target.textContent="Copy notes and unticked checks",1500)});
+document.getElementById("reset").addEventListener("click",()=>{st={notes:st.notes};save();all.forEach(c=>c.checked=false);draw()});
+draw();
+}
+</script>
+</body>
+</html>
